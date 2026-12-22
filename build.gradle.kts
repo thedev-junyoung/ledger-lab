@@ -1,8 +1,8 @@
 // 플러그인 버전은 여기서만 정하고, 각 모듈은 필요한 플러그인을 버전 없이 적용한다.
 plugins {
-    kotlin("jvm") version "2.4.21" apply false
-    kotlin("plugin.spring") version "2.4.21" apply false
-    kotlin("plugin.jpa") version "2.4.21" apply false
+    kotlin("jvm") version "2.5.0" apply false
+    kotlin("plugin.spring") version "2.5.0" apply false
+    kotlin("plugin.jpa") version "2.5.0" apply false
     id("org.springframework.boot") version "4.2.1" apply false
     id("io.spring.dependency-management") version "1.1.7" apply false
     id("org.jlleitschuh.gradle.ktlint") version "15.0.1" apply false
