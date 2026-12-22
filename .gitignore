@@ -41,3 +41,9 @@ out/
 
 ### macOS ###
 .DS_Store
+
+### 기기별 Claude Code 설정 ###
+.claude/settings.local.json
+
+### 비밀값 ###
+.env
