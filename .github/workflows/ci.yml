@@ -37,8 +37,9 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      # Testcontainers는 러너의 Docker로 PostgreSQL을 띄운다. 스타일 검사는 lint 작업이 맡는다.
-      - run: ./gradlew build -x ktlintCheck
+      # Testcontainers는 러너의 Docker로 PostgreSQL을 띄운다.
+      # 스타일 검사는 lint 작업이 맡는다. build(check)에는 ktlint 작업이 붙어 있어 assemble과 test만 돌린다.
+      - run: ./gradlew assemble test
       - name: 테스트 결과 보관
         if: failure()
         uses: actions/upload-artifact@v7
