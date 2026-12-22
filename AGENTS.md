@@ -2,6 +2,8 @@
 
 이 레포에서 일하는 에이전트와 사람이 함께 따르는 규칙이다. `CLAUDE.md`는 이 파일의 심볼릭 링크이므로 이 파일만 고친다.
 
+원칙: 모델은 만들고, 사람은 판단하고, 기계는 강제한다.
+
 ## 읽을 순서
 
 송금·원장 도메인에서 정합성, 멱등성, 동시 처리를 장애 주입으로 깨뜨려 보고 고치는 Kotlin + Spring 실험 레포다.
@@ -46,9 +48,12 @@ docker compose -f infra/docker-compose.yml up -d --wait   # PostgreSQL, Redpanda
 
 ## Git과 PR
 
-- 작업은 이슈에서 시작한다. 이슈에 할 일과 완료 조건을 적는다.
+- 작업은 이슈에서 시작한다. 이슈는 `.github/ISSUE_TEMPLATE/task.md` 양식(목표 / 이미 정해진 것 / 하지 말 것 / 완료 기준·출력)에 맞춰 적는다.
 - 브랜치는 `main`에서 `feat|fix|docs|chore/#<이슈 번호>`로 만든다. 커밋과 PR 제목은 `[#<이슈 번호>] 한국어 제목`.
 - PR base는 `main`. 본문은 `.github/pull_request_template.md`를 따른다.
+- PR 하나에 목적 하나. 리팩터링과 기능, 서로 다른 결함 수정을 한 PR에 섞지 않는다.
+- 운영 코드(테스트·문서 제외)가 400줄을 넘을 것 같으면 이슈를 쪼개 PR을 나눈다.
+- 무엇이 원인이라고 주장할 때는 그 동작을 들여온 커밋과, 같은 실패를 다시 만드는 재현 근거(명령·결과)를 함께 적는다.
 - squash merge만 쓴다. PR 본문이 `main` 이력에 남는다.
 - `main` 반영은 브랜치에 `main`을 merge한다. rebase, force push, `--no-verify`, `git add .`/`-A`는 쓰지 않는다.
 - 에이전트는 지시 없이 머지하지 않는다. 위험을 받아들이는 것은 레포 소유자만 한다.
