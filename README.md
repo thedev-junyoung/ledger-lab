@@ -109,10 +109,7 @@ JDK 25가 없으면 Gradle이 자동으로 내려받습니다.
 
 ### Kotlin + Spring에서 지킬 규칙
 
-- `kotlin("plugin.spring")`, `kotlin("plugin.jpa")`를 처음부터 적용합니다. Kotlin 클래스는 기본이 `final`이라 이 플러그인이 없으면 `@Transactional`과 지연 로딩이 조용히 동작하지 않습니다.
-- Entity는 `data class`로 만들지 않습니다.
-- 코루틴은 쓰지 않습니다. 트랜잭션이 스레드에 묶여 있어 정합성 실험이 흐려집니다.
-- 잔액 차감은 JPA 변경 감지에 맡기지 않고 조건부 `UPDATE ... WHERE balance >= :amount`로 명시합니다.
+[`docs/conventions/kotlin-jpa.md`](docs/conventions/kotlin-jpa.md)에 정리했습니다. `final` 클래스와 프록시, `data class` Entity, 변경 감지로 인한 lost update, 코루틴, 금액 타입, 스키마 변경 규칙을 다룹니다.
 
 ## 디렉터리 구조 (예정)
 
