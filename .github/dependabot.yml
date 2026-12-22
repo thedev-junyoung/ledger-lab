@@ -1,0 +1,23 @@
+# 의존성 업데이트 PR을 주 1회 받는다. 깨지는지는 CI가 판정한다.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # 같은 묶음은 PR 하나로 받는다(Spring Boot와 Kotlin 버전은 함께 움직이는 경우가 많다).
+      gradle:
+        patterns: ["*"]
+    commit-message:
+      prefix: "[deps]"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "[deps]"
