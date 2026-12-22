@@ -27,11 +27,13 @@ docker compose -f infra/docker-compose.yml up -d --wait   # PostgreSQL, Redpanda
 ./gradlew :app:bootRun                                    # 앱(8080)
 ./gradlew :bank-mock:bootRun                              # 가짜 은행(8081)
 ./gradlew :app:bootTestRun                                # docker-compose 없이 Testcontainers PostgreSQL로 앱 실행
-./gradlew build                                           # 빌드와 전체 테스트(Docker 필요)
+./gradlew build                                           # 빌드, 전체 테스트(Docker 필요), ktlint 검사
+./gradlew ktlintFormat                                    # 코드 스타일 자동 수정
 ./gradlew :app:test --tests '<클래스 이름>'                 # 테스트 하나
 ```
 
-- 코드를 바꾸면 `./gradlew build`를 통과시키고 결과를 PR 본문에 적는다.
+- 코드를 바꾸면 `./gradlew build`를 통과시키고 결과를 PR 본문에 적는다. 스타일 위반은 `./gradlew ktlintFormat`으로 고친다. 규칙은 `.editorconfig`(`ktlint_official`)를 따른다.
+- PR은 CI(`lint`, `test`)가 통과해야 머지할 수 있다.
 - 띄운 프로세스는 자기가 띄운 PID로만 끈다. `pkill -f`처럼 이름으로 고르지 않는다.
 - `.env`, `.claude/settings.local.json`은 커밋하지 않는다.
 
