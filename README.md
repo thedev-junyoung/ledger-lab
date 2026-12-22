@@ -109,7 +109,7 @@ JDK 25가 없으면 Gradle이 자동으로 내려받습니다.
 
 ### Kotlin + Spring에서 지킬 규칙
 
-[`docs/conventions/kotlin-jpa.md`](docs/conventions/kotlin-jpa.md)에 정리했습니다. `final` 클래스와 프록시, `data class` Entity, 변경 감지로 인한 lost update, 코루틴, 금액 타입, 스키마 변경 규칙을 다룹니다.
+[`docs/conventions/kotlin-jpa.md`](docs/conventions/kotlin-jpa.md)에 정리했습니다. `final` 클래스와 프록시, `data class` Entity, 보호 없는 변경 감지의 lost update, 원장 추가 전용, 코루틴, 금액 타입, 스키마 변경 규칙을 다룹니다.
 
 ## 디렉터리 구조 (예정)
 

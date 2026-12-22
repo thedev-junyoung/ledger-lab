@@ -44,7 +44,9 @@ docker compose -f infra/docker-compose.yml up -d --wait   # PostgreSQL, Redpanda
 
 ## Git과 PR
 
-- 브랜치 `feat|fix|docs|chore/#<이슈 번호>`, 커밋과 PR 제목 `[#<이슈 번호>] 한국어 제목`.
+- 작업은 이슈에서 시작한다. 이슈에 할 일과 완료 조건을 적는다.
+- 브랜치는 `main`에서 `feat|fix|docs|chore/#<이슈 번호>`로 만든다. 커밋과 PR 제목은 `[#<이슈 번호>] 한국어 제목`.
+- PR base는 `main`. 본문은 `.github/pull_request_template.md`를 따른다.
 - squash merge만 쓴다. PR 본문이 `main` 이력에 남는다.
 - `main` 반영은 브랜치에 `main`을 merge한다. rebase, force push, `--no-verify`, `git add .`/`-A`는 쓰지 않는다.
 - 에이전트는 지시 없이 머지하지 않는다. 위험을 받아들이는 것은 레포 소유자만 한다.
