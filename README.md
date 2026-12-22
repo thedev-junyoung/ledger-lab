@@ -92,7 +92,23 @@
 | 부하 | k6 | 동시 요청 시나리오 |
 | 관측 | Prometheus, Grafana, OpenTelemetry | 처리량, 응답 시간, consumer lag, 송금 추적 |
 
-버전은 프로젝트를 처음 구성할 때 최신 안정판으로 정합니다.
+버전과 그 근거는 [0001. 기술 스택과 버전](docs/decisions/0001-tech-stack.md)에 있습니다. (Spring Boot 4.2.1, Kotlin 2.4.21, JDK 25, PostgreSQL 18.7, Redpanda v26.3.2)
+
+### 실행 방법
+
+```bash
+# 인프라(PostgreSQL, Redpanda)
+docker compose -f infra/docker-compose.yml up -d --wait
+
+# 앱 (8080) 과 가짜 은행 (8081)
+./gradlew :app:bootRun
+./gradlew :bank-mock:bootRun
+
+# 빌드와 테스트 (Testcontainers가 PostgreSQL을 따로 띄움)
+./gradlew build
+```
+
+JDK 25가 없으면 Gradle이 자동으로 내려받습니다.
 
 ### Kotlin + Spring에서 지킬 규칙
 
