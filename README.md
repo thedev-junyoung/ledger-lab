@@ -101,9 +101,14 @@ docker compose -f infra/docker-compose.yml up -d --wait
 ./gradlew :app:bootRun
 ./gradlew :bank-mock:bootRun
 
-# 빌드와 테스트 (Testcontainers가 PostgreSQL을 따로 띄움)
+# 빌드와 테스트 (Testcontainers가 PostgreSQL을 따로 띄움, 코드 스타일 검사 포함)
 ./gradlew build
+
+# 코드 스타일 자동 수정 (ktlint)
+./gradlew ktlintFormat
 ```
+
+PR과 `main` push마다 GitHub Actions가 코드 스타일 검사와 빌드·테스트를 돌립니다(`.github/workflows/ci.yml`). 둘 다 통과해야 머지할 수 있습니다.
 
 JDK 25가 없으면 Gradle이 자동으로 내려받습니다.
 
@@ -127,7 +132,8 @@ ledger-lab/
 ## 진행 상황
 
 - [x] 요구사항과 규모 가정 ([docs/requirements.md](docs/requirements.md))
-- [ ] 프로젝트 초기화
+- [x] 프로젝트 초기화
+- [x] CI (코드 스타일 검사, 빌드·테스트)
 - [ ] 1부: 모놀리스 송금과 기준선 측정
 
 ## 참고
