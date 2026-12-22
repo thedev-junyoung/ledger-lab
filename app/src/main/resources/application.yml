@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: ledger-lab
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ledger_lab
+    username: ledger_lab
+    password: ledger_lab
+  jpa:
+    open-in-view: false
+    hibernate:
+      # 스키마는 Flyway migration만 바꾼다. JPA는 Entity와 테이블이 맞는지만 확인한다.
+      ddl-auto: validate
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics, prometheus
