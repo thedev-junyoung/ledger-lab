@@ -11,6 +11,7 @@
 1. `README.md`: 목표, 원칙, 도메인, 로드맵
 2. `docs/requirements.md`: 기능, 업무 규칙, 깨지면 안 되는 조건(4절)
 3. `docs/decisions/`: 결정 기록
+4. [개발 절차와 의사결정 기준](docs/workflow.md)
 
 이 파일과 위 문서가 어긋나면 위 문서를 믿고, 어긋난 점을 알린다.
 
