@@ -37,4 +37,4 @@
 
 ## 미정
 
-- `ledger`와 `transfer` 모듈 경계를 무엇으로 강제할지(패키지 규칙만, ArchUnit, Spring Modulith, Gradle 모듈 분리). 1부에서 첫 코드를 쓸 때 정한다.
+- `ledger`와 `transfer` 모듈 경계를 무엇으로 강제할지(패키지 규칙만, ArchUnit, Spring Modulith, Gradle 모듈 분리). → 2026-12-23 Spring Modulith 검증 테스트로 결정. [02. 송금 데이터 모델과 모듈 경계](../design/02-data-model-and-modules.md) 8절. 의존성은 첫 구현 이슈에서 추가한다.
