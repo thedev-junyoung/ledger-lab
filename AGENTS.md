@@ -43,12 +43,12 @@ docker compose -f infra/docker-compose.yml up -d --wait   # PostgreSQL, Redpanda
 
 - 판정은 `docs/requirements.md` 4절 조건을 `checks/`의 검사로 한다. 검사 스크립트와 부하 시나리오는 HTTP와 SQL로만 쓴다.
 - 장애는 이름 붙은 위치(예: 커밋 직후, 발행 직전)에 넣어 같은 실패를 다시 만들 수 있게 한다.
-- 결과는 `experiments/<단계>/README.md`에 가설 → 설정 → 결과 수치 → 결론 순서로 남긴다.
+- 결과는 `experiments/TEMPLATE.md`를 복사해 `experiments/<단계>/README.md`에 가설 → 설정 → 결과 수치 → 결론 순서로 남긴다.
 - 실험으로 정하기로 한 방식(예: 잔액 차감의 row lock과 조건부 `UPDATE` 비교)은 결과가 나오기 전에 규칙으로 고정하지 않는다. 정해지면 `docs/decisions/`에 남긴다.
 
 ## Git과 PR
 
-- 작업은 이슈에서 시작한다. 이슈는 `.github/ISSUE_TEMPLATE/task.md` 양식(목표 / 이미 정해진 것 / 하지 말 것 / 완료 기준·출력)에 맞춰 적는다.
+- 작업은 이슈에서 시작한다. 일반 작업은 `.github/ISSUE_TEMPLATE/task.md`, 실험은 `.github/ISSUE_TEMPLATE/experiment.md`를 쓴다.
 - 브랜치는 `main`에서 `feat|fix|docs|chore/#<이슈 번호>`로 만든다. 커밋과 PR 제목은 `[#<이슈 번호>] 한국어 제목`.
 - PR base는 `main`. 본문은 `.github/pull_request_template.md`를 따른다.
 - PR 하나에 목적 하나. 리팩터링과 기능, 서로 다른 결함 수정을 한 PR에 섞지 않는다.
