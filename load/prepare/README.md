@@ -53,7 +53,7 @@ docker compose -f infra/docker-compose.yml stop postgres
 docker compose -p ledger-lab-fresh -f infra/docker-compose.yml up -d --wait postgres
 ./gradlew :app:bootRun
 # 예전 DB로 돌아갈 때: 새 프로젝트를 멈추고 기존 프로젝트를 다시 띄운다.
-# docker compose -p ledger-lab-fresh -f infra/docker-compose.yml stop postgres && docker compose -f infra/docker-compose.yml start postgres
+# docker compose -p <전환한 프로젝트 이름> -f infra/docker-compose.yml stop postgres && docker compose -f infra/docker-compose.yml start postgres
 ```
 
 `ledger-lab-fresh`를 이미 이전 V1으로 만들어 같은 오류가 다시 나면, 그 프로젝트도 지우지 말고 멈춘 뒤 쓰지 않은 새 이름(예: `ledger-lab-fresh2`)으로 위 절차를 반복한다.
