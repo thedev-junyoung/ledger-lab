@@ -3,8 +3,15 @@ spring:
     name: ledger-lab
   datasource:
     url: jdbc:postgresql://localhost:5432/ledger_lab
-    username: ledger_lab
-    password: ledger_lab
+    # 앱은 앱 계정으로 접속한다. 원장 수정·삭제, TRUNCATE, 트리거 해제 권한이 없다.
+    username: ledger_app
+    password: ledger_app
+  flyway:
+    # migration은 테이블을 소유하는 계정으로 실행한다. URL은 datasource를 따른다.
+    user: ledger_owner
+    password: ledger_owner
+    placeholders:
+      app_role: ledger_app
   jpa:
     open-in-view: false
     hibernate:
