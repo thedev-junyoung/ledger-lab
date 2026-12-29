@@ -121,7 +121,7 @@
 docker compose -f infra/docker-compose.yml up -d --wait
 
 # 계정을 나누기 전(#28)에 만든 볼륨이면 계정 생성을 한 번 직접 실행한다. load/prepare/README.md 참고
-# #28 PR 브랜치의 이전 커밋으로 V1을 적용한 DB는 앱이 "Migration checksum mismatch"로 멈춘다. 볼륨을 지우거나 repair하지 말고 load/prepare/README.md의 별도 프로젝트 절차를 따른다
+# #28 PR 브랜치의 이전 커밋 어느 것으로든 V1을 적용한 DB는 앱이 "Migration checksum mismatch"로 멈춘다. 볼륨을 지우거나 repair하지 말고 load/prepare/README.md의 별도 프로젝트 절차를 따른다
 # docker compose -f infra/docker-compose.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U ledger_lab -d ledger_lab -f /docker-entrypoint-initdb.d/01-roles.sql
 
 # 앱 (8080) 과 가짜 은행 (8081). 앱은 앱 계정(ledger_app), migration은 소유 계정(ledger_owner)으로 접속한다
