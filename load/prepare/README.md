@@ -19,6 +19,7 @@ docker compose -f infra/docker-compose.yml exec -T postgres \
 
 # 2. 스키마. 앱을 띄우면 Flyway가 소유 계정으로 migration을 적용한다.
 ./gradlew :app:bootRun
+# "Migration checksum mismatch for migration version 1"로 멈추면 아래 "PR 초안 V1을 적용한 DB" 절을 따른다.
 
 # 3. 실험 데이터 초기화(필요할 때). 소유 계정만 할 수 있다. TRUNCATE는 원장 트리거를 거치지 않는다.
 PGPASSWORD=ledger_owner psql -h localhost -U ledger_owner -d ledger_lab -v ON_ERROR_STOP=1 -c "
@@ -38,6 +39,23 @@ PGOPTIONS="-c prepare.event_code=welcome-2026 -c prepare.first_user_id=1 -c prep
 # 출력 예: NOTICE:  welcome-money-check: event=welcome-2026 users=1000 ok
 ```
 
+## PR 초안 V1을 적용한 DB
+
+`V1` migration은 머지 전에 고쳤다. 이 PR의 초안 커밋(`11d238a`)으로 앱을 띄운 적이 있는 DB는 이력에 남은 V1 확인값이 지금 파일과 달라 앱이 시작하지 않는다. `main`의 이전 커밋(`891998f`)으로 만든 DB는 해당하지 않는다.
+
+- 그 DB와 볼륨은 지우지 않는다. 멈추기만 하고, 별도 Compose 프로젝트의 빈 볼륨에서 새로 시작한다.
+- Flyway `repair`는 쓰지 않는다. 확인값만 맞추고 스키마는 그대로 둬서, 옛 권한(잔액을 정한 계좌 생성)과 옛 이벤트 코드 CHECK가 남는다.
+
+```bash
+# 기존 프로젝트를 멈춘다(볼륨 보존). 5432 포트를 비우기 위해서다.
+docker compose -f infra/docker-compose.yml stop postgres
+# 별도 프로젝트와 빈 볼륨으로 띄운다. 계정은 자동으로 만들어진다.
+docker compose -p ledger-lab-fresh -f infra/docker-compose.yml up -d --wait postgres
+./gradlew :app:bootRun
+# 예전 DB로 돌아갈 때: 새 프로젝트를 멈추고 기존 프로젝트를 다시 띄운다.
+# docker compose -p ledger-lab-fresh -f infra/docker-compose.yml stop postgres && docker compose -f infra/docker-compose.yml start postgres
+```
+
 ## 다시 실행할 때
 
 | 상황 | 결과 |
@@ -50,7 +68,7 @@ PGOPTIONS="-c prepare.event_code=welcome-2026 -c prepare.first_user_id=1 -c prep
 
 - 같은 지급인지는 지급 내역과 원장 기록으로만 판정한다. 현재 잔액은 이후 송금으로 바뀌므로 보지 않는다.
 - psql 기본값(자동 커밋)으로 실행한다. REPEATABLE READ 트랜잭션 안에서 돌리면 잠금을 기다린 뒤에도 앞선 배치 결과를 보지 못해 직렬화 실패(40001)나 DB 제약 오류로 끝난다. 지급은 생기지 않는다.
-- 이벤트 코드는 보이는 문자가 하나 이상 있어야 한다(공백·NBSP·폭 없는 문자만 있으면 거부). 대소문자나 앞뒤 공백만 다른 코드는 다른 이벤트로 만들어지므로 계획에 적은 코드를 그대로 쓴다. 이렇게 생긴 다른 이벤트 지급은 대조가 "계획 밖 지급"으로 잡는다. 이벤트 코드를 어떻게 식별할지는 미정이다.
+- 이벤트 코드는 보이는 문자가 하나 이상 있어야 한다. 공백, NBSP, 폭 없는 문자, 제어 문자, 방향 제어 문자, 변형 선택자, 한글 채움 문자 같은 보이지 않는 문자만 있으면 거부한다. 결합 문자만 있는 코드는 아직 막지 않는다. 대소문자나 앞뒤 공백만 다른 코드는 다른 이벤트로 만들어지므로 계획에 적은 코드를 그대로 쓴다. 이렇게 생긴 다른 이벤트 지급은 대조가 "계획 밖 지급"으로 잡는다. 이벤트 코드를 어떻게 식별할지는 미정이다.
 
 ## 측정에서 빼는 방법
 
@@ -64,7 +82,8 @@ PGOPTIONS="-c prepare.event_code=welcome-2026 -c prepare.first_user_id=1 -c prep
 | 지급 내역 → 계획 | 다른 이벤트나 범위 밖 사용자의 지급이 없다 |
 | 지급 내역 | 사용자와 지갑 소유자가 같다 |
 | 원장 → 지급 내역 | 지급 내역이 없거나 이벤트가 다른 웰컴머니 거래, 지급 내역의 지갑이 아닌 곳으로 들어간 입금이 없다 |
+| 이벤트 지급 계좌 | 웰컴머니가 아닌 기록이 없고, 잔액이 −(대상 수 × 금액)이다 |
 | 조건 1·2 | 거래마다 합 0원, 잔액 칸 = 원장 합 |
 
-- 대조는 이벤트 하나짜리 계획을 전제로 한다. 한 실험에서 이벤트를 여럿 지급하면 다른 이벤트 지급이 "계획 밖"으로 잡힌다. 그런 실험은 대조 방식을 먼저 정한다.
+- 측정 DB는 지급 계획 하나(이벤트 하나)로 만들고 그 계획으로 대조한다. 같은 DB에 다른 이벤트 지급이 있으면 "계획 밖 지급"으로 실패한다. 시스템은 여러 이벤트 지급을 허용하며, 여러 계획을 한꺼번에 대조하는 방식은 후속 작업이다(2026-12-29 레포 소유자 결정).
 - 실험 준비 전용 대조다. 송금까지 포함한 범용 검사(`checks/`)는 후속 작업이다.

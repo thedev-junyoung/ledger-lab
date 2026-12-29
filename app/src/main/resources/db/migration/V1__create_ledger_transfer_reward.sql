@@ -108,7 +108,7 @@ CREATE TABLE reward.event (
     id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     -- 보이는 문자가 하나는 있어야 한다. 공백·NBSP·폭 없는 문자를 지우고 남는 것이 있는지 본다.
     -- 로캘의 문자 분류는 NBSP·폭 없는 공백을 보이는 문자로 셀 수 있어 쓰지 않는다.
-    code       text        NOT NULL UNIQUE CHECK (regexp_replace(code, '[[:space:]\u00A0\u1680\u180E\u2000-\u200F\u2028-\u202F\u205F-\u2064\u3000\uFEFF]', '', 'g') <> ''),
+    code       text        NOT NULL UNIQUE CHECK (regexp_replace(code, '[[:space:]\u0001-\u001F\u007F-\u009F\u00A0\u00AD\u034F\u061C\u115F-\u1160\u1680\u17B4-\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF9-\uFFFB\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F\U000E0100-\U000E01EF]', '', 'g') <> ''),
     created_at timestamptz NOT NULL DEFAULT now()
 );
 

@@ -4,6 +4,8 @@
 -- welcome-money.sql과 같은 설정값(prepare.*)으로 실행한다. 설정값이 이번 실험의 지급 계획이다.
 -- 위반이 하나라도 있으면 오류로 끝난다. 그때는 송금 측정을 시작하지 않는다.
 -- 읽기만 한다. 실험 준비 전용 대조이며, 범용 불변 조건 검사(checks/)는 후속 작업이다.
+-- 측정 DB는 지급 계획 하나(이벤트 하나)로 만든다. 같은 DB에 다른 이벤트 지급이 있으면 계획 밖 지급으로 실패한다.
+-- 시스템은 여러 이벤트 지급을 허용하며, 여러 계획을 한꺼번에 대조하는 방식은 후속 작업이다(2026-12-29 레포 소유자 결정).
 
 DO
 $$
@@ -82,6 +84,25 @@ BEGIN
       AND e.account_id IS DISTINCT FROM p.wallet_account_id;
     IF v_count > 0 THEN
         v_violations := v_violations || format('지급 내역의 지갑이 아닌 곳으로 들어간 웰컴머니 %s건', v_count);
+    END IF;
+
+    -- 이벤트 지급 계좌: 측정 DB는 계획 하나로 만들므로 이 계좌에서 나간 돈은 이번 계획의 웰컴머니뿐이다.
+    -- 다른 유형으로 지갑에 보낸 돈(지급 내역 없이 TRANSFER로 기록 등)도 계획 밖 지급으로 본다.
+    SELECT count(*) INTO v_count
+    FROM ledger.ledger_entry e
+    WHERE e.account_id = v_payout_account
+      AND e.type <> 'WELCOME_MONEY';
+    IF v_count > 0 THEN
+        v_violations := v_violations || format('이벤트 지급 계좌의 웰컴머니가 아닌 기록 %s건', v_count);
+    END IF;
+
+    SELECT count(*) INTO v_count
+    FROM ledger.account a
+    WHERE a.id = v_payout_account
+      AND a.balance <> -(v_last_user_id - v_first_user_id + 1) * v_amount;
+    IF v_count > 0 THEN
+        v_violations := v_violations || format('이벤트 지급 계좌 잔액이 계획 총액 −%s원과 다름',
+            (v_last_user_id - v_first_user_id + 1) * v_amount);
     END IF;
 
     -- 조건 1·2: 거래마다 합 0원, 잔액 칸 = 원장 합. 준비 중 지급도 포함한다.

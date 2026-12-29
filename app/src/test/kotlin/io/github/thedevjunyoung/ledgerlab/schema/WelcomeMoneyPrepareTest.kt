@@ -138,6 +138,54 @@ class WelcomeMoneyPrepareTest : DbTestSupport() {
         assertEquals(before, snapshot())
     }
 
+    // 동일성 판정의 조건마다, 그 조건 하나만 어긋난 기존 지급으로 재실행하면 전체가 되돌아가야 한다.
+    @Test
+    fun `기존 지급 내역의 금액만 다르면 배치 전체를 되돌린다`() {
+        assertRollbackWithExistingPayout(payoutAmount = AMOUNT + 1)
+    }
+
+    @Test
+    fun `기존 지급 내역의 지갑만 계획 지갑과 다르면 배치 전체를 되돌린다`() {
+        assertRollbackWithExistingPayout(payoutWalletOwner = 9)
+    }
+
+    @Test
+    fun `기존 원장 입금만 다른 지갑으로 갔으면 배치 전체를 되돌린다`() {
+        assertRollbackWithExistingPayout(creditWalletOwner = 9)
+    }
+
+    // 사용자 3의 기존 지급을 직접 쓴다. 기본값은 계획과 같은 정상 지급이고, 인자 하나만 바꿔 어긋나게 한다.
+    private fun assertRollbackWithExistingPayout(
+        payoutAmount: Long = AMOUNT,
+        payoutWalletOwner: Long = 3,
+        creditWalletOwner: Long = 3,
+    ) {
+        prepare("E1", 1, 2, AMOUNT)
+        app().use { c ->
+            c.runSql("INSERT INTO ledger.account (role, owner_user_id) VALUES ('USER_WALLET', 3), ('USER_WALLET', 9)")
+            c.runSql(
+                """
+                INSERT INTO reward.payout (id, event_id, user_id, wallet_account_id, amount)
+                SELECT 950, 1, 3, id, $payoutAmount FROM ledger.account WHERE owner_user_id = $payoutWalletOwner
+                """.trimIndent(),
+            )
+            val tx =
+                c.long(
+                    "INSERT INTO ledger.ledger_transaction (type, source_type, source_id, scope_key) VALUES ('WELCOME_MONEY', 'REWARD_PAYOUT', 950, 1) RETURNING id",
+                )
+            c.runSql(
+                """
+                INSERT INTO ledger.ledger_entry (transaction_id, type, scope_key, account_id, amount)
+                SELECT $tx, 'WELCOME_MONEY', 1, id, CASE role WHEN 'EVENT_PAYOUT' THEN -$AMOUNT ELSE $AMOUNT END
+                FROM ledger.account WHERE role = 'EVENT_PAYOUT' OR owner_user_id = $creditWalletOwner
+                """.trimIndent(),
+            )
+        }
+        val before = snapshot()
+        assertPrepareFails { prepare("E1", 1, 3, AMOUNT) }
+        assertEquals(before, snapshot())
+    }
+
     @Test
     fun `지급 내역의 지갑이 대상 사용자의 지갑이 아니면 배치 전체를 되돌린다`() {
         prepare("E1", 1, 1, AMOUNT)
@@ -171,7 +219,25 @@ class WelcomeMoneyPrepareTest : DbTestSupport() {
     @Test
     fun `이벤트 코드에 보이는 문자가 없으면 아무것도 만들지 않는다`() {
         val before = snapshot()
-        for (code in listOf("", " ", "\t", "\u00A0", "\u200B", "\uFEFF", "\u2060", "\u3000", "\u00A0\u200B")) {
+        for (code in listOf(
+            "",
+            " ",
+            "\t",
+            "\u00A0",
+            "\u200B",
+            "\uFEFF",
+            "\u2060",
+            "\u3000",
+            "\u00A0\u200B",
+            "\u3164",
+            "\u2066",
+            "\u00AD",
+            "\u0001",
+            "\uFE0F",
+            "\u115F",
+            "\uDB40\uDD00",
+            "\u034F",
+        )) {
             assertPrepareFails { prepare(code, 1, 5, AMOUNT) }
         }
         assertEquals(before, snapshot())

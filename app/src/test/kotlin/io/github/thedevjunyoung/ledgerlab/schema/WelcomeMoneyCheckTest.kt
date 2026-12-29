@@ -67,7 +67,8 @@ class WelcomeMoneyCheckTest : DbTestSupport() {
             }
         }
         assertLedgerConsistent()
-        assertViolation("사용자와 지갑 소유자가 다른 지급 내역 2건")
+        // 계획 확인(대상 사용자 소유 지갑)과 지급 내역의 소유자 판정이 각각 잡는다
+        assertViolation("계획대로 지급되지 않은 대상 2명", "사용자와 지갑 소유자가 다른 지급 내역 2건")
     }
 
     @Test
@@ -90,18 +91,104 @@ class WelcomeMoneyCheckTest : DbTestSupport() {
     }
 
     @Test
-    fun `잔액 칸만 바뀌었거나 합이 0원이 아닌 거래가 있으면 실패한다`() {
+    fun `잔액 칸만 바뀐 계좌가 있으면 실패한다`() {
         runPrepareScript(PREPARE_SCRIPT, plan)
         app().use { c -> c.runSql("UPDATE ledger.account SET balance = balance + 1 WHERE owner_user_id = 1") }
         assertViolation("잔액 칸과 원장 합이 다른 계좌 1개")
     }
 
+    @Test
+    fun `잔액은 원장과 맞지만 합이 0원이 아닌 거래가 있으면 실패한다`() {
+        runPrepareScript(PREPARE_SCRIPT, plan)
+        // 한쪽짜리 송금 기록 −1원과 같은 잔액 변경. 잔액 칸과 원장 합은 맞는다.
+        app().use { c ->
+            val tx =
+                c
+                    .long(
+                        "INSERT INTO ledger.ledger_transaction (type, source_type, source_id) VALUES ('TRANSFER', 'TRANSFER', 1) RETURNING id",
+                    )
+            c
+                .runSql(
+                    "INSERT INTO ledger.ledger_entry (transaction_id, type, account_id, amount) SELECT $tx, 'TRANSFER', id, -1 FROM ledger.account WHERE owner_user_id = 1",
+                )
+            c.runSql("UPDATE ledger.account SET balance = balance - 1 WHERE owner_user_id = 1")
+        }
+        assertLedgerBalancesMatch()
+        assertViolation("합이 0원이 아닌 거래 1건")
+    }
+
+    @Test
+    fun `지급 내역의 지갑은 맞지만 원장 입금이 다른 지갑으로 갔으면 실패한다`() {
+        runPrepareScript(PREPARE_SCRIPT, plan.copy(lastUserId = 4))
+        app().use { c ->
+            c.runSql("INSERT INTO ledger.account (role, owner_user_id) VALUES ('USER_WALLET', 5), ('USER_WALLET', 6)")
+            c
+                .runSql(
+                    "INSERT INTO reward.payout (id, event_id, user_id, wallet_account_id, amount) SELECT 805, 1, 5, id, $AMOUNT FROM ledger.account WHERE owner_user_id = 5",
+                )
+            val tx =
+                c.long(
+                    "INSERT INTO ledger.ledger_transaction (type, source_type, source_id, scope_key) VALUES ('WELCOME_MONEY', 'REWARD_PAYOUT', 805, 1) RETURNING id",
+                )
+            c.runSql(
+                """
+                INSERT INTO ledger.ledger_entry (transaction_id, type, scope_key, account_id, amount)
+                SELECT $tx, 'WELCOME_MONEY', 1, id, CASE role WHEN 'EVENT_PAYOUT' THEN -$AMOUNT ELSE $AMOUNT END
+                FROM ledger.account WHERE role = 'EVENT_PAYOUT' OR owner_user_id = 6
+                """.trimIndent(),
+            )
+            c.runSql("UPDATE ledger.account SET balance = balance + $AMOUNT WHERE owner_user_id = 6")
+            c.runSql("UPDATE ledger.account SET balance = balance - $AMOUNT WHERE role = 'EVENT_PAYOUT'")
+        }
+        assertViolation("지급 내역의 지갑이 아닌 곳으로 들어간 웰컴머니 1건")
+    }
+
+    @Test
+    fun `이벤트 지급 계좌에서 웰컴머니가 아닌 유형으로 지갑에 보냈으면 실패한다`() {
+        runPrepareScript(PREPARE_SCRIPT, plan)
+        // 지급 내역 없이 송금 유형으로 기록한다. 거래 합 0원, 잔액도 원장과 맞는다.
+        app().use { c ->
+            c.runSql("INSERT INTO ledger.account (role, owner_user_id) VALUES ('USER_WALLET', 77)")
+            val tx =
+                c
+                    .long(
+                        "INSERT INTO ledger.ledger_transaction (type, source_type, source_id) VALUES ('TRANSFER', 'TRANSFER', 77) RETURNING id",
+                    )
+            c.runSql(
+                """
+                INSERT INTO ledger.ledger_entry (transaction_id, type, account_id, amount)
+                SELECT $tx, 'TRANSFER', id, CASE role WHEN 'EVENT_PAYOUT' THEN -$AMOUNT ELSE $AMOUNT END
+                FROM ledger.account WHERE role = 'EVENT_PAYOUT' OR owner_user_id = 77
+                """.trimIndent(),
+            )
+            c.runSql("UPDATE ledger.account SET balance = balance + $AMOUNT WHERE owner_user_id = 77")
+            c.runSql("UPDATE ledger.account SET balance = balance - $AMOUNT WHERE role = 'EVENT_PAYOUT'")
+        }
+        assertLedgerConsistent()
+        assertViolation("이벤트 지급 계좌의 웰컴머니가 아닌 기록 1건", "이벤트 지급 계좌 잔액이 계획 총액")
+    }
+
     private fun check(plan: Plan): List<String> = runPrepareScript(CHECK_SCRIPT, plan)
 
-    private fun assertViolation(expected: String) {
+    // 위반 메시지에 기대한 문구가 모두 있어야 한다. 판정 하나가 빠지면 그 문구가 사라져 실패한다.
+    private fun assertViolation(vararg expected: String) {
         val e = assertFailsWith<SQLException> { check(plan) }
         assertEquals(RAISE_EXCEPTION, e.sqlState, e.message)
-        assertTrue(e.message!!.contains(expected), "기대한 위반: $expected, 실제: ${e.message}")
+        for (text in expected) {
+            assertTrue(e.message!!.contains(text), "기대한 위반: $text, 실제: ${e.message}")
+        }
+    }
+
+    private fun assertLedgerBalancesMatch() {
+        assertEquals(
+            0,
+            count(
+                """
+                SELECT count(*) FROM ledger.account a
+                WHERE a.balance <> (SELECT coalesce(sum(e.amount), 0) FROM ledger.ledger_entry e WHERE e.account_id = a.id)
+                """.trimIndent(),
+            ),
+        )
     }
 
     companion object {
