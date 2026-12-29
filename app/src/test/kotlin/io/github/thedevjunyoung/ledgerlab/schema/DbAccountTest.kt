@@ -32,7 +32,7 @@ class DbAccountTest : DbTestSupport() {
     }
 
     @Test
-    fun `앱 계정은 원장 수정·삭제, TRUNCATE, 트리거 해제, 잔액 외 계좌 칸 수정을 할 수 없다`() {
+    fun `앱 계정은 원장 수정·삭제, TRUNCATE, 트리거 해제, 잔액 외 계좌 칸 수정, 잔액을 정한 계좌 생성을 할 수 없다`() {
         seedOneTransaction()
         val attempts =
             listOf(
@@ -44,6 +44,8 @@ class DbAccountTest : DbTestSupport() {
                 "ALTER TABLE ledger.ledger_entry DISABLE TRIGGER ledger_entry_append_only",
                 "UPDATE ledger.account SET role = 'EVENT_PAYOUT'",
                 "DELETE FROM ledger.account",
+                // 계좌는 0원으로만 만든다. 처음 잔액을 정해 원장 없이 돈을 만들 수 없다.
+                "INSERT INTO ledger.account (role, owner_user_id, balance) VALUES ('USER_WALLET', 7, 1000)",
             )
         for (sql in attempts) {
             val before = snapshot()

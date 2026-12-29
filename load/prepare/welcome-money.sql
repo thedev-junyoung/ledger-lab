@@ -9,7 +9,8 @@
 --
 -- DO 블록 하나가 한 트랜잭션이다. 지급 내역, 원장 양쪽 기록, 잔액 변경을 함께 반영하거나 함께 되돌린다.
 -- 자동 커밋(psql 기본값)으로 실행한다. REPEATABLE READ 같은 바깥 트랜잭션 안에서 돌리면
--- 잠금을 기다린 뒤에도 앞선 배치의 결과를 보지 못해 DB 제약 오류로 끝난다.
+-- 잠금을 기다린 뒤에도 앞선 배치의 결과를 보지 못해 직렬화 실패(40001)나 DB 제약 오류로 끝난다.
+-- 지급 뒤에는 같은 설정값으로 welcome-money-check.sql을 실행해 계획과 대조한다.
 
 DO
 $$
@@ -24,8 +25,9 @@ DECLARE
     v_created        bigint;
     v_skipped        bigint;
 BEGIN
-    IF v_event_code !~ '[^[:space:]]' THEN
-        RAISE EXCEPTION 'welcome-money: 이벤트 코드가 비어 있다';
+    -- reward.event의 CHECK와 같은 규칙. 공백·NBSP·폭 없는 문자를 지우고 남는 것이 없으면 거부한다.
+    IF regexp_replace(v_event_code, '[[:space:]\u00A0\u1680\u180E\u2000-\u200F\u2028-\u202F\u205F-\u2064\u3000\uFEFF]', '', 'g') = '' THEN
+        RAISE EXCEPTION 'welcome-money: 이벤트 코드에 보이는 문자가 없다';
     END IF;
     IF v_first_user_id < 1 OR v_last_user_id < v_first_user_id OR v_amount <= 0 THEN
         RAISE EXCEPTION 'welcome-money: 잘못된 설정 (사용자 % ~ %, 금액 %)', v_first_user_id, v_last_user_id, v_amount;

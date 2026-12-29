@@ -1,7 +1,6 @@
 package io.github.thedevjunyoung.ledgerlab.schema
 
 import org.junit.jupiter.api.Test
-import java.io.File
 import java.sql.SQLException
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -14,8 +13,6 @@ import kotlin.test.assertTrue
 // 웰컴머니 준비 배치(load/prepare/welcome-money.sql)를 앱 계정으로 실행한다.
 // 실패한 배치 뒤의 상태는 새 연결로 확인한다.
 class WelcomeMoneyPrepareTest : DbTestSupport() {
-    private val script = File(SCRIPT_PATH).readText()
-
     @Test
     fun `첫 실행은 대상마다 지급 내역 하나와 합 0원인 거래 하나를 만든다`() {
         assertEquals(Report(created = 5, skipped = 0), prepare("E1", 1, 5, AMOUNT))
@@ -96,6 +93,73 @@ class WelcomeMoneyPrepareTest : DbTestSupport() {
     }
 
     @Test
+    fun `기존 거래에 기록이 덧붙었거나 출금 계좌가 다르면 배치 전체를 되돌린다`() {
+        prepare("E1", 1, 2, AMOUNT)
+        // 사용자 1의 웰컴머니 거래에 세 번째 기록을 덧붙인다
+        app().use { c ->
+            c.runSql("INSERT INTO ledger.account (role, owner_user_id) VALUES ('USER_WALLET', 99)")
+            c.runSql(
+                """
+                INSERT INTO ledger.ledger_entry (transaction_id, type, scope_key, account_id, amount)
+                SELECT t.id, 'WELCOME_MONEY', t.scope_key, (SELECT id FROM ledger.account WHERE owner_user_id = 99), 1
+                FROM ledger.ledger_transaction t JOIN reward.payout p ON p.id = t.source_id WHERE p.user_id = 1
+                """.trimIndent(),
+            )
+        }
+        var before = snapshot()
+        assertPrepareFails { prepare("E1", 1, 3, AMOUNT) }
+        assertEquals(before, snapshot())
+
+        // 사용자 4: 지급 내역과 원장은 있지만 출금이 이벤트 지급 계좌가 아니라 다른 지갑에서 나갔다
+        resetData()
+        prepare("E1", 1, 2, AMOUNT)
+        app().use { c ->
+            c.runSql("INSERT INTO ledger.account (role, owner_user_id) VALUES ('USER_WALLET', 4), ('USER_WALLET', 98)")
+            c.runSql(
+                """
+                INSERT INTO reward.payout (id, event_id, user_id, wallet_account_id, amount)
+                SELECT 900, 1, 4, id, $AMOUNT FROM ledger.account WHERE owner_user_id = 4
+                """.trimIndent(),
+            )
+            val tx =
+                c.long(
+                    "INSERT INTO ledger.ledger_transaction (type, source_type, source_id, scope_key) VALUES ('WELCOME_MONEY', 'REWARD_PAYOUT', 900, 1) RETURNING id",
+                )
+            c.runSql(
+                """
+                INSERT INTO ledger.ledger_entry (transaction_id, type, scope_key, account_id, amount)
+                SELECT $tx, 'WELCOME_MONEY', 1, id, CASE owner_user_id WHEN 98 THEN -$AMOUNT ELSE $AMOUNT END
+                FROM ledger.account WHERE owner_user_id IN (4, 98)
+                """.trimIndent(),
+            )
+        }
+        before = snapshot()
+        assertPrepareFails { prepare("E1", 1, 4, AMOUNT) }
+        assertEquals(before, snapshot())
+    }
+
+    @Test
+    fun `지급 내역의 지갑이 대상 사용자의 지갑이 아니면 배치 전체를 되돌린다`() {
+        prepare("E1", 1, 1, AMOUNT)
+        // 사용자 2의 지급 내역과 원장이 함께 사용자 1의 지갑을 가리킨다. 다른 이벤트로 써야 원장 입금 제한에 걸리지 않는다.
+        app().use { c ->
+            c.runSql("INSERT INTO ledger.account (role, owner_user_id) VALUES ('USER_WALLET', 2)")
+            c.runSql("INSERT INTO reward.event (code) VALUES ('E9')")
+            c.runSql("INSERT INTO reward.payout (id, event_id, user_id, wallet_account_id, amount) VALUES (901, 2, 2, 2, $AMOUNT)")
+            val tx =
+                c.long(
+                    "INSERT INTO ledger.ledger_transaction (type, source_type, source_id, scope_key) VALUES ('WELCOME_MONEY', 'REWARD_PAYOUT', 901, 2) RETURNING id",
+                )
+            c.runSql(
+                "INSERT INTO ledger.ledger_entry (transaction_id, type, scope_key, account_id, amount) VALUES ($tx, 'WELCOME_MONEY', 2, 1, -$AMOUNT), ($tx, 'WELCOME_MONEY', 2, 2, $AMOUNT)",
+            )
+        }
+        val before = snapshot()
+        assertPrepareFails { prepare("E9", 1, 2, AMOUNT) }
+        assertEquals(before, snapshot())
+    }
+
+    @Test
     fun `다른 이벤트에서는 같은 사용자에게 다시 지급한다`() {
         prepare("E1", 1, 5, AMOUNT)
         assertEquals(Report(created = 5, skipped = 0), prepare("E2", 1, 5, AMOUNT))
@@ -105,9 +169,9 @@ class WelcomeMoneyPrepareTest : DbTestSupport() {
     }
 
     @Test
-    fun `이벤트 코드가 비어 있으면 아무것도 만들지 않는다`() {
+    fun `이벤트 코드에 보이는 문자가 없으면 아무것도 만들지 않는다`() {
         val before = snapshot()
-        for (code in listOf("", " ", "\t")) {
+        for (code in listOf("", " ", "\t", "\u00A0", "\u200B", "\uFEFF", "\u2060", "\u3000", "\u00A0\u200B")) {
             assertPrepareFails { prepare(code, 1, 5, AMOUNT) }
         }
         assertEquals(before, snapshot())
@@ -176,23 +240,9 @@ class WelcomeMoneyPrepareTest : DbTestSupport() {
         firstUserId: Long,
         lastUserId: Long,
         amount: Long,
-    ): Report =
-        app().use { c ->
-            c.prepareStatement("SELECT set_config('prepare.event_code', ?, false)").use {
-                it.setString(1, eventCode)
-                it.execute()
-            }
-            c.runSql("SELECT set_config('prepare.first_user_id', '$firstUserId', false)")
-            c.runSql("SELECT set_config('prepare.last_user_id', '$lastUserId', false)")
-            c.runSql("SELECT set_config('prepare.amount', '$amount', false)")
-            c.createStatement().use { st ->
-                st.execute(script)
-                parseReport(generateSequence(st.warnings) { it.nextWarning }.mapNotNull { it.message }.toList())
-            }
-        }
-
-    private fun parseReport(notices: List<String>): Report {
-        val line = notices.single { it.startsWith("welcome-money:") }
+    ): Report {
+        val line =
+            runPrepareScript(PREPARE_SCRIPT, Plan(eventCode, firstUserId, lastUserId, amount)).single { it.startsWith("welcome-money:") }
         val created = Regex("created=(\\d+)").find(line)!!.groupValues[1].toInt()
         val skipped = Regex("skipped=(\\d+)").find(line)!!.groupValues[1].toInt()
         return Report(created, skipped)
@@ -203,14 +253,15 @@ class WelcomeMoneyPrepareTest : DbTestSupport() {
         assertEquals(RAISE_EXCEPTION, e.sqlState, e.message)
     }
 
-    // 지급 내역마다 원장 거래가 하나이고, 이벤트 계좌 −금액과 지급 내역 지갑 +금액 두 기록뿐이다.
+    // 지급 내역의 지갑이 그 사용자의 지갑이고, 원장 거래가 하나이며, 이벤트 계좌 −금액과 지급 내역 지갑 +금액 두 기록뿐이다.
     private fun assertPayoutsMatchLedger() {
         assertEquals(
             0,
             count(
                 """
                 SELECT count(*) FROM reward.payout p
-                WHERE NOT EXISTS (
+                WHERE NOT EXISTS (SELECT FROM ledger.account w WHERE w.id = p.wallet_account_id AND w.owner_user_id = p.user_id)
+                   OR NOT EXISTS (
                     SELECT FROM ledger.ledger_transaction t
                     WHERE t.source_type = 'REWARD_PAYOUT' AND t.source_id = p.id AND t.scope_key = p.event_id
                       AND (SELECT count(*) FROM ledger.ledger_entry e WHERE e.transaction_id = t.id) = 2
@@ -242,8 +293,6 @@ class WelcomeMoneyPrepareTest : DbTestSupport() {
     )
 
     companion object {
-        // 테스트는 app 모듈 디렉터리에서 실행된다.
-        private const val SCRIPT_PATH = "../load/prepare/welcome-money.sql"
         private const val AMOUNT = 100_000L
     }
 }

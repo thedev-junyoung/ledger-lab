@@ -106,7 +106,9 @@ ALTER SEQUENCE transfer.transfer_id_seq OWNED BY transfer.transfer.id;
 
 CREATE TABLE reward.event (
     id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    code       text        NOT NULL UNIQUE CHECK (code ~ '[^[:space:]]'),
+    -- 보이는 문자가 하나는 있어야 한다. 공백·NBSP·폭 없는 문자를 지우고 남는 것이 있는지 본다.
+    -- 로캘의 문자 분류는 NBSP·폭 없는 공백을 보이는 문자로 셀 수 있어 쓰지 않는다.
+    code       text        NOT NULL UNIQUE CHECK (regexp_replace(code, '[[:space:]\u00A0\u1680\u180E\u2000-\u200F\u2028-\u202F\u205F-\u2064\u3000\uFEFF]', '', 'g') <> ''),
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -132,7 +134,9 @@ ALTER SEQUENCE reward.payout_id_seq OWNED BY reward.payout.id;
 
 GRANT USAGE ON SCHEMA ledger, transfer, reward TO ${app_role};
 
-GRANT SELECT, INSERT ON ledger.account TO ${app_role};
+-- 계좌는 잔액 0원으로만 만든다. 잔액 칸은 INSERT할 수 없고 UPDATE로만 바꾼다.
+GRANT SELECT ON ledger.account TO ${app_role};
+GRANT INSERT (role, owner_user_id) ON ledger.account TO ${app_role};
 GRANT UPDATE (balance) ON ledger.account TO ${app_role};
 GRANT SELECT, INSERT ON ledger.ledger_transaction, ledger.ledger_entry TO ${app_role};
 

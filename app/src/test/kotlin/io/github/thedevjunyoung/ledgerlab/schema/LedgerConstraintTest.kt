@@ -37,9 +37,13 @@ class LedgerConstraintTest : DbTestSupport() {
     }
 
     @Test
-    fun `같은 이벤트와 사용자에 지급 ID만 바꾼 지급 내역은 거부한다`() {
-        assertNull(runInTransaction(app()) { pay(payoutId = 1, eventId = E1, userId = U100, wallet = W100) })
-        assertRejected(UNIQUE_VIOLATION) { pay(payoutId = 2, eventId = E1, userId = U100, wallet = W100) }
+    fun `같은 이벤트와 사용자에 지급 ID만 바꾼 지급 내역은 원장 없이도 거부한다`() {
+        // 원장까지 쓰면 원장 입금 제한이 먼저 거부해 지급 내역 제약을 검증하지 못한다. 지급 내역만 쓴다.
+        val insertPayout = { id: Long ->
+            "INSERT INTO reward.payout (id, event_id, user_id, wallet_account_id, amount) VALUES ($id, $E1, $U100, $W100, $AMOUNT)"
+        }
+        assertNull(runInTransaction(app()) { runSql(insertPayout(1)) })
+        assertRejected(UNIQUE_VIOLATION) { runSql(insertPayout(2)) }
     }
 
     @Test

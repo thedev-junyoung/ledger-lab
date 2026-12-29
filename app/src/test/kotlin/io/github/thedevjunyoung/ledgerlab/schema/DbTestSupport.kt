@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.testcontainers.postgresql.PostgreSQLContainer
+import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.SQLException
@@ -139,7 +140,37 @@ abstract class DbTestSupport {
         )
     }
 
+    // 실험 준비 SQL(load/prepare/)을 앱 계정으로 실행하고 NOTICE를 돌려준다. 설정값이 지급 계획이다.
+    fun runPrepareScript(
+        script: String,
+        plan: Plan,
+    ): List<String> =
+        app().use { c ->
+            c.prepareStatement("SELECT set_config('prepare.event_code', ?, false)").use {
+                it.setString(1, plan.eventCode)
+                it.execute()
+            }
+            c.runSql("SELECT set_config('prepare.first_user_id', '${plan.firstUserId}', false)")
+            c.runSql("SELECT set_config('prepare.last_user_id', '${plan.lastUserId}', false)")
+            c.runSql("SELECT set_config('prepare.amount', '${plan.amount}', false)")
+            c.createStatement().use { st ->
+                st.execute(script)
+                generateSequence(st.warnings) { it.nextWarning }.mapNotNull { it.message }.toList()
+            }
+        }
+
+    data class Plan(
+        val eventCode: String,
+        val firstUserId: Long,
+        val lastUserId: Long,
+        val amount: Long,
+    )
+
     companion object {
+        // 테스트는 app 모듈 디렉터리에서 실행된다.
+        val PREPARE_SCRIPT: String by lazy { File("../load/prepare/welcome-money.sql").readText() }
+        val CHECK_SCRIPT: String by lazy { File("../load/prepare/welcome-money-check.sql").readText() }
+
         const val UNIQUE_VIOLATION = "23505"
         const val FOREIGN_KEY_VIOLATION = "23503"
         const val CHECK_VIOLATION = "23514"
