@@ -219,25 +219,7 @@ class WelcomeMoneyPrepareTest : DbTestSupport() {
     @Test
     fun `이벤트 코드에 보이는 문자가 없으면 아무것도 만들지 않는다`() {
         val before = snapshot()
-        for (code in listOf(
-            "",
-            " ",
-            "\t",
-            "\u00A0",
-            "\u200B",
-            "\uFEFF",
-            "\u2060",
-            "\u3000",
-            "\u00A0\u200B",
-            "\u3164",
-            "\u2066",
-            "\u00AD",
-            "\u0001",
-            "\uFE0F",
-            "\u115F",
-            "\uDB40\uDD00",
-            "\u034F",
-        )) {
+        for (code in INVISIBLE_ONLY_CODES) {
             assertPrepareFails { prepare(code, 1, 5, AMOUNT) }
         }
         assertEquals(before, snapshot())

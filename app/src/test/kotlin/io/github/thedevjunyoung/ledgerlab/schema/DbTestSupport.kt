@@ -171,6 +171,60 @@ abstract class DbTestSupport {
         val PREPARE_SCRIPT: String by lazy { File("../load/prepare/welcome-money.sql").readText() }
         val CHECK_SCRIPT: String by lazy { File("../load/prepare/welcome-money-check.sql").readText() }
 
+        // 보이는 문자가 없는 이벤트 코드. reward.event CHECK와 준비·대조 SQL의 금지 목록에서 구간마다 양 끝 문자를 하나씩 넣었다.
+        // 구간 하나를 목록에서 빼면 그 구간의 끝 문자가 통과해 테스트가 실패한다.
+        val INVISIBLE_ONLY_CODES =
+            listOf(
+                "",
+                "\u0020",
+                "\u0009",
+                "\u000A",
+                "\u000D",
+                "\u000B",
+                "\u000C",
+                "\u0001",
+                "\u001F",
+                "\u007F",
+                "\u009F",
+                "\u00A0",
+                "\u00AD",
+                "\u034F",
+                "\u061C",
+                "\u115F",
+                "\u1160",
+                "\u1680",
+                "\u17B4",
+                "\u17B5",
+                "\u180B",
+                "\u180F",
+                "\u2000",
+                "\u200F",
+                "\u2028",
+                "\u202F",
+                "\u205F",
+                "\u206F",
+                "\u2800",
+                "\u3000",
+                "\u3164",
+                "\uFE00",
+                "\uFE0F",
+                "\uFEFF",
+                "\uFFA0",
+                "\uFFF9",
+                "\uFFFB",
+                "\uD82F\uDCA0",
+                "\uD82F\uDCA3",
+                "\uD834\uDD73",
+                "\uD834\uDD7A",
+                "\uDB40\uDC01",
+                "\uDB40\uDC20",
+                "\uDB40\uDC7F",
+                "\uDB40\uDD00",
+                "\uDB40\uDDEF",
+                "\u00A0\u200B\u3164",
+                "\u0020\uDB40\uDC01\uFE0F",
+            )
+
         const val UNIQUE_VIOLATION = "23505"
         const val FOREIGN_KEY_VIOLATION = "23503"
         const val CHECK_VIOLATION = "23514"

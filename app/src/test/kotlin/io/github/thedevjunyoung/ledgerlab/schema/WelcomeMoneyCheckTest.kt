@@ -18,6 +18,48 @@ class WelcomeMoneyCheckTest : DbTestSupport() {
     }
 
     @Test
+    fun `지급 뒤 송금, 지급받지 않은 지갑, 같은 계획 재실행이 있어도 통과한다`() {
+        runPrepareScript(PREPARE_SCRIPT, plan)
+        app().use { c ->
+            // 지급받지 않은 사용자 50의 지갑
+            c.runSql("INSERT INTO ledger.account (role, owner_user_id) VALUES ('USER_WALLET', 50)")
+            // 지급받은 지갑끼리, 그리고 지급받지 않은 지갑으로 송금한다
+            for ((source, from, to) in listOf(Triple(1L, 1L, 2L), Triple(2L, 3L, 50L))) {
+                val tx =
+                    c.long(
+                        "INSERT INTO ledger.ledger_transaction (type, source_type, source_id) VALUES ('TRANSFER', 'TRANSFER', $source) RETURNING id",
+                    )
+                c.runSql(
+                    """
+                    INSERT INTO ledger.ledger_entry (transaction_id, type, account_id, amount)
+                    SELECT $tx, 'TRANSFER', id, CASE owner_user_id WHEN $from THEN -1000 ELSE 1000 END
+                    FROM ledger.account WHERE owner_user_id IN ($from, $to)
+                    """.trimIndent(),
+                )
+                c.runSql("UPDATE ledger.account SET balance = balance - 1000 WHERE owner_user_id = $from")
+                c.runSql("UPDATE ledger.account SET balance = balance + 1000 WHERE owner_user_id = $to")
+            }
+        }
+        runPrepareScript(PREPARE_SCRIPT, plan)
+        assertLedgerConsistent()
+        assertTrue(check(plan).any { it.contains("ok") })
+    }
+
+    @Test
+    fun `계획 값이 잘못됐으면 대조하지 않고 실패한다`() {
+        runPrepareScript(PREPARE_SCRIPT, plan)
+        for (bad in listOf(
+            plan.copy(firstUserId = 1, lastUserId = 0),
+            plan.copy(firstUserId = 0),
+            plan.copy(amount = 0),
+            plan.copy(eventCode = " "),
+        )) {
+            val e = assertFailsWith<SQLException> { check(bad) }
+            assertTrue(e.message!!.contains("잘못된 계획"), "계획 $bad: ${e.message}")
+        }
+    }
+
+    @Test
     fun `지급 전이면 계획대로 지급되지 않은 대상으로 실패한다`() {
         runPrepareScript(PREPARE_SCRIPT, plan.copy(lastUserId = 3))
         assertViolation("계획대로 지급되지 않은 대상 2명")

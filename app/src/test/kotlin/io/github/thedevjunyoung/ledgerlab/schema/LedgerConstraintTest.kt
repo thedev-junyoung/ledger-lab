@@ -130,19 +130,7 @@ class LedgerConstraintTest : DbTestSupport() {
 
     @Test
     fun `보이는 문자가 없는 이벤트 코드는 준비 SQL을 거치지 않아도 DB가 거부한다`() {
-        for (code in listOf(
-            "\u0020",
-            "\u0009",
-            "\u00A0",
-            "\u200B",
-            "\uFEFF",
-            "\u3164",
-            "\u2066",
-            "\u00AD",
-            "\u0001",
-            "\uFE0F",
-            "\uDB40\uDD00",
-        )) {
+        for (code in INVISIBLE_ONLY_CODES.filter { it.isNotEmpty() }) {
             assertRejected(CHECK_VIOLATION) {
                 prepareStatement("INSERT INTO reward.event (code) VALUES (?)").use {
                     it.setString(1, code)

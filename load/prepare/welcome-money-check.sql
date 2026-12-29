@@ -19,6 +19,13 @@ DECLARE
     v_violations      text[] := '{}';
     v_count           bigint;
 BEGIN
+    -- 계획 값은 준비 SQL과 같은 규칙으로 검사한다. 빈 범위나 0원 계획은 대조할 것이 없어 통과해 버린다.
+    IF regexp_replace(v_event_code, '[[:space:]\u0001-\u001F\u007F-\u009F\u00A0\u00AD\u034F\u061C\u115F-\u1160\u1680\u17B4-\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF9-\uFFFB\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0001\U000E0020-\U000E007F\U000E0100-\U000E01EF]', '', 'g') = ''
+       OR v_first_user_id < 1 OR v_last_user_id < v_first_user_id OR v_amount <= 0 THEN
+        RAISE EXCEPTION 'welcome-money-check: 잘못된 계획 (이벤트 %, 사용자 % ~ %, 금액 %)',
+            v_event_code, v_first_user_id, v_last_user_id, v_amount;
+    END IF;
+
     SELECT id INTO v_event_id FROM reward.event WHERE code = v_event_code;
     SELECT id INTO v_payout_account FROM ledger.account WHERE role = 'EVENT_PAYOUT';
     IF v_event_id IS NULL OR v_payout_account IS NULL THEN
