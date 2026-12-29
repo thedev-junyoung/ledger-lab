@@ -120,7 +120,10 @@
 # 인프라(PostgreSQL, Redpanda)
 docker compose -f infra/docker-compose.yml up -d --wait
 
-# 앱 (8080) 과 가짜 은행 (8081)
+# 계정을 나누기 전(#28)에 만든 볼륨이면 계정 생성을 한 번 직접 실행한다. load/prepare/README.md 참고
+# docker compose -f infra/docker-compose.yml exec -T postgres psql -v ON_ERROR_STOP=1 -U ledger_lab -d ledger_lab -f /docker-entrypoint-initdb.d/01-roles.sql
+
+# 앱 (8080) 과 가짜 은행 (8081). 앱은 앱 계정(ledger_app), migration은 소유 계정(ledger_owner)으로 접속한다
 ./gradlew :app:bootRun
 ./gradlew :bank-mock:bootRun
 
@@ -129,6 +132,8 @@ docker compose -f infra/docker-compose.yml up -d --wait
 
 # 코드 스타일 자동 수정 (ktlint)
 ./gradlew ktlintFormat
+
+# 송금 실험 전 웰컴머니 지급 (실행 방법과 재실행 규칙: load/prepare/README.md)
 ```
 
 PR과 `main` push마다 GitHub Actions가 코드 스타일 검사와 빌드·테스트를 돌립니다(`.github/workflows/ci.yml`). 둘 다 통과해야 머지할 수 있습니다.
@@ -147,7 +152,7 @@ ledger-lab/
   bank-mock/      # 가짜 외부 은행
   infra/          # docker-compose, Grafana 대시보드
   checks/         # 깨지면 안 되는 조건 검사 SQL·스크립트
-  load/           # k6 시나리오
+  load/           # k6 시나리오, 실험 준비 SQL(prepare/)
   experiments/    # 단계별 실험 기록
   docs/           # 요구사항, 결정 기록
 ```
