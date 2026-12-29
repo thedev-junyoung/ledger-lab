@@ -41,7 +41,7 @@ PGOPTIONS="-c prepare.event_code=welcome-2026 -c prepare.first_user_id=1 -c prep
 
 ## PR 초안 V1을 적용한 DB
 
-`V1` migration은 머지 전에 여러 번 고쳤다. 주석만 바꿔도 Flyway 확인값이 달라진다. 그래서 이 PR 브랜치(`feat/#28`)의 **이전 커밋 전부**(`11d238a`, `17a265d`, `5c64774` 포함)는 앱을 띄운 적이 있는 DB의 V1 확인값이 지금 파일과 달라 앱이 시작하지 않는다. `main`의 이전 커밋(`891998f`)으로 만든 DB는 해당하지 않는다.
+`V1` migration은 머지 전에 여러 번 고쳤다. 주석만 바꿔도 Flyway 확인값이 달라진다. 그래서 이 PR 브랜치(`feat/#28`)에서 지금과 V1 내용이 다른 커밋(`11d238a`, `17a265d`, `5c64774`)으로 앱을 띄운 적이 있는 DB는 V1 확인값이 지금 파일과 달라 앱이 시작하지 않는다. `87fafe0` 이후 커밋의 V1은 지금과 같다. `main`의 이전 커밋(`891998f`)으로 만든 DB는 해당하지 않는다.
 
 - 그 DB와 볼륨은 지우지 않는다. 멈추기만 하고, 별도 Compose 프로젝트의 빈 볼륨에서 새로 시작한다.
 - Flyway `repair`는 쓰지 않는다. 확인값만 맞추고 스키마는 그대로 둬서, 옛 권한(잔액을 정한 계좌 생성)과 옛 이벤트 코드 CHECK가 남는다.
@@ -56,7 +56,9 @@ docker compose -p ledger-lab-fresh -f infra/docker-compose.yml up -d --wait post
 # docker compose -p ledger-lab-fresh -f infra/docker-compose.yml stop postgres && docker compose -f infra/docker-compose.yml start postgres
 ```
 
-전환한 뒤에는 이 문서와 README의 `docker compose` 명령에 `-p ledger-lab-fresh`를 붙인다. 붙이지 않으면 멈춰 둔 기존 프로젝트를 가리켜, `up`은 5432 포트 충돌로 실패하고 `exec`는 멈춘 컨테이너를 찾는다. `psql -h localhost` 명령은 포트만 보므로 그대로 쓴다.
+`ledger-lab-fresh`를 이미 이전 V1으로 만들어 같은 오류가 다시 나면, 그 프로젝트도 지우지 말고 멈춘 뒤 쓰지 않은 새 이름(예: `ledger-lab-fresh2`)으로 위 절차를 반복한다.
+
+전환한 뒤에는 이 문서와 README의 `docker compose` 명령에 `-p <전환한 프로젝트 이름>`(예: `-p ledger-lab-fresh`)을 붙인다. 붙이지 않으면 멈춰 둔 기존 프로젝트를 가리켜, `up`은 5432 포트 충돌로 실패하고 `exec`는 멈춘 컨테이너를 찾는다. `psql -h localhost` 명령은 포트만 보므로 그대로 쓴다.
 
 ## 다시 실행할 때
 

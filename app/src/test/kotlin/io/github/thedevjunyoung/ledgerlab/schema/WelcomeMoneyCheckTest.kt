@@ -48,12 +48,11 @@ class WelcomeMoneyCheckTest : DbTestSupport() {
     @Test
     fun `계획 값이 잘못됐으면 대조하지 않고 실패한다`() {
         runPrepareScript(PREPARE_SCRIPT, plan)
-        for (bad in listOf(
-            plan.copy(firstUserId = 1, lastUserId = 0),
-            plan.copy(firstUserId = 0),
-            plan.copy(amount = 0),
-            plan.copy(eventCode = " "),
-        )) {
+        // 이벤트 코드는 금지 목록 구간마다 양 끝 문자를 넣는다. 대조 SQL의 목록이 어긋나면 "잘못된 계획" 대신 다른 오류가 난다.
+        val badPlans =
+            listOf(plan.copy(firstUserId = 1, lastUserId = 0), plan.copy(firstUserId = 0), plan.copy(amount = 0)) +
+                INVISIBLE_ONLY_CODES.map { plan.copy(eventCode = it) }
+        for (bad in badPlans) {
             val e = assertFailsWith<SQLException> { check(bad) }
             assertTrue(e.message!!.contains("잘못된 계획"), "계획 $bad: ${e.message}")
         }

@@ -171,8 +171,9 @@ abstract class DbTestSupport {
         val PREPARE_SCRIPT: String by lazy { File("../load/prepare/welcome-money.sql").readText() }
         val CHECK_SCRIPT: String by lazy { File("../load/prepare/welcome-money-check.sql").readText() }
 
-        // 보이는 문자가 없는 이벤트 코드. reward.event CHECK와 준비·대조 SQL의 금지 목록에서 구간마다 양 끝 문자를 하나씩 넣었다.
-        // 구간 하나를 목록에서 빼면 그 구간의 끝 문자가 통과해 테스트가 실패한다.
+        // 보이는 문자가 없는 이벤트 코드. 금지 목록(reward.event CHECK, 준비·대조 SQL에 같은 정규식)의 구간마다 양 끝 문자를 하나씩 넣었다.
+        // 구간 하나를 목록에서 빼면 그 구간의 끝 문자가 통과해 테스트가 실패한다. 정규식에 구간을 더하면 이 목록도 손으로 늘린다.
+        // 세 곳의 정규식이 같은지는 LedgerConstraintTest가 따로 확인한다.
         val INVISIBLE_ONLY_CODES =
             listOf(
                 "",

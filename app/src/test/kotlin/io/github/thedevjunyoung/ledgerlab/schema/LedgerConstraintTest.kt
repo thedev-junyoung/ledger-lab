@@ -2,6 +2,7 @@ package io.github.thedevjunyoung.ledgerlab.schema
 
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.io.File
 import java.sql.Connection
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -139,6 +140,33 @@ class LedgerConstraintTest : DbTestSupport() {
             }
         }
         assertNull(runInTransaction(app()) { runSql("INSERT INTO reward.event (code) VALUES ('가입축하-2026')") })
+    }
+
+    @Test
+    fun `이벤트 코드 금지 목록은 DB CHECK와 준비·대조 SQL에서 같다`() {
+        val pattern = Regex("""regexp_replace\([a-z_]+, ('\[\[:space:][^']*'), '', 'g'\)""")
+        val sources =
+            mapOf(
+                "V1" to File("src/main/resources/db/migration/V1__create_ledger_transfer_reward.sql").readText(),
+                "준비 SQL" to PREPARE_SCRIPT,
+                "대조 SQL" to CHECK_SCRIPT,
+            )
+        val lists =
+            sources.mapValues { (name, text) ->
+                pattern
+                    .findAll(text)
+                    .map { it.groupValues[1] }
+                    .toList()
+                    .also { check(it.isNotEmpty()) { "$name: 금지 목록이 없다" } }
+            }
+        assertEquals(
+            1,
+            lists.values
+                .flatten()
+                .toSet()
+                .size,
+            "금지 목록이 다르다: $lists",
+        )
     }
 
     @Test
