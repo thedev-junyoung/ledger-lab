@@ -54,7 +54,7 @@ psql:checks/invariants.sql:71: ERROR:  checks: 불변 조건 위반
 
 ## 아직 없는 검사
 
-- 원장 거래와 출처 송금의 양방향 대조([02 설계](../docs/design/02-data-model-and-modules.md) 3절, 4.3절): 출처 송금이 없거나 `완료`가 아닌 원장 거래, `완료`인데 원장 거래가 없는 송금. 송금 API가 없어 이번에 만들지 않았다. 지금 검사는 송금 행 없이 원장에만 쓴 송금 거래도 조건 1~3만 맞으면 통과시킨다.
+- 원장 거래와 출처 송금의 양방향 대조([02 설계](../docs/design/02-data-model-and-modules.md) 3절, 4.3절): 출처 송금이 없거나 `완료`가 아닌 원장 거래, `완료`인데 원장 거래가 없는 송금. 송금 API가 없어 이번에 만들지 않았고, 송금 API 구현 때 [#41](https://github.com/thedev-junyoung/ledger-lab/issues/41)에서 만든다. 지금 검사는 송금 행 없이 원장에만 쓴 송금 거래도 조건 1~3만 맞으면 통과시킨다.
 
 ## 업무별 대조와의 관계
 
