@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.testcontainers.postgresql.PostgreSQLContainer
+import org.testcontainers.utility.MountableFile
 import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
@@ -159,6 +160,32 @@ abstract class DbTestSupport {
             }
         }
 
+    data class ChecksResult(
+        val exitCode: Int,
+        val output: String,
+    )
+
+    // README의 실행 방법과 같은 psql 명령을 앱 계정으로 실행한다. psqlrc는 읽지 않는다.
+    fun runChecks(): ChecksResult {
+        postgres.copyFileToContainer(MountableFile.forHostPath(CHECKS_SCRIPT), "/tmp/invariants.sql")
+        val r =
+            postgres.execInContainer(
+                "env",
+                "PGPASSWORD=${DbAccounts.APP}",
+                "psql",
+                "-X",
+                "-h",
+                "localhost",
+                "-U",
+                DbAccounts.APP,
+                "-d",
+                postgres.databaseName,
+                "-f",
+                "/tmp/invariants.sql",
+            )
+        return ChecksResult(r.exitCode, r.stdout + r.stderr)
+    }
+
     data class Plan(
         val eventCode: String,
         val firstUserId: Long,
@@ -169,6 +196,7 @@ abstract class DbTestSupport {
     companion object {
         // 테스트는 app 모듈 디렉터리에서 실행된다.
         val PREPARE_SCRIPT: String by lazy { File("../load/prepare/welcome-money.sql").readText() }
+        const val CHECKS_SCRIPT = "../checks/invariants.sql"
         val CHECK_SCRIPT: String by lazy { File("../load/prepare/welcome-money-check.sql").readText() }
 
         // 보이는 문자가 없는 이벤트 코드. 금지 목록(reward.event CHECK, 준비·대조 SQL에 같은 정규식)의 구간마다 양 끝 문자를 하나씩 넣었다.
