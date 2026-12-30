@@ -1,8 +1,6 @@
 package io.github.thedevjunyoung.ledgerlab.schema
 
-import io.github.thedevjunyoung.ledgerlab.DbAccounts
 import org.junit.jupiter.api.Test
-import org.testcontainers.utility.MountableFile
 import java.sql.Connection
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -154,32 +152,6 @@ class InvariantChecksTest : DbTestSupport() {
         }
     }
 
-    data class ChecksResult(
-        val exitCode: Int,
-        val output: String,
-    )
-
-    // README의 실행 방법과 같은 psql 명령을 앱 계정으로 실행한다. psqlrc는 읽지 않는다.
-    private fun runChecks(): ChecksResult {
-        postgres.copyFileToContainer(MountableFile.forHostPath(CHECKS_SCRIPT), "/tmp/invariants.sql")
-        val r =
-            postgres.execInContainer(
-                "env",
-                "PGPASSWORD=${DbAccounts.APP}",
-                "psql",
-                "-X",
-                "-h",
-                "localhost",
-                "-U",
-                DbAccounts.APP,
-                "-d",
-                postgres.databaseName,
-                "-f",
-                "/tmp/invariants.sql",
-            )
-        return ChecksResult(r.exitCode, r.stdout + r.stderr)
-    }
-
     // 위반이 있으면 종료 코드 3(ON_ERROR_STOP)과 조건별 건수를 출력하고, 조건마다 그 건수만큼 행을 출력한다.
     private fun assertViolations(
         c1: Int,
@@ -216,6 +188,5 @@ class InvariantChecksTest : DbTestSupport() {
 
     companion object {
         const val AMOUNT = 100_000L
-        const val CHECKS_SCRIPT = "../checks/invariants.sql"
     }
 }
