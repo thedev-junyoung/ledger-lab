@@ -33,3 +33,11 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
+
+// 테스트가 모듈 밖의 SQL(검사, 실험 준비, DB 계정)을 읽어 실행한다. 입력으로 등록해야 SQL만 바꿨을 때 테스트가 건너뛰어지지 않는다.
+tasks.test {
+    inputs
+        .files("../checks", "../load/prepare", "../infra/postgres/init")
+        .withPropertyName("externalSql")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

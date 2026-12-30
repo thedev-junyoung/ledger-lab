@@ -3,7 +3,7 @@
 --
 -- welcome-money.sql과 같은 설정값(prepare.*)으로 실행한다. 설정값이 이번 실험의 지급 계획이다.
 -- 위반이 하나라도 있으면 오류로 끝난다. 그때는 송금 측정을 시작하지 않는다.
--- 읽기만 한다. 실험 준비 전용 대조이며, 범용 불변 조건 검사(checks/)는 후속 작업이다.
+-- 읽기만 한다. 실험 준비 전용 대조이며, 조건 1~3의 판정은 checks/invariants.sql이 맡는다.
 -- 측정 DB는 지급 계획 하나(이벤트 하나)로 만든다. 같은 DB에 다른 이벤트 지급이 있으면 계획 밖 지급으로 실패한다.
 -- 시스템은 여러 이벤트 지급을 허용하며, 여러 계획을 한꺼번에 대조하는 방식은 후속 작업이다(2026-12-29 레포 소유자 결정).
 
@@ -113,6 +113,7 @@ BEGIN
     END IF;
 
     -- 조건 1·2: 거래마다 합 0원, 잔액 칸 = 원장 합. 준비 중 지급도 포함한다.
+    -- 이 대조만 단독으로 돌려도 준비가 원장을 깨뜨렸는지 드러나게 남겨 둔다. 판정 기준은 checks/invariants.sql이다.
     SELECT count(*) INTO v_count
     FROM (SELECT transaction_id FROM ledger.ledger_entry GROUP BY transaction_id HAVING sum(amount) <> 0) x;
     IF v_count > 0 THEN

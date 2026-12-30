@@ -4,7 +4,7 @@
 
 ## 순서
 
-DB 초기화 → 지급 계획 확정 → 웰컴머니 지급 → 대조 → 송금 측정. 대조가 실패하면(지급 누락·중복·오입금·계획 밖 지급) 측정을 시작하지 않는다.
+DB 초기화 → 지급 계획 확정 → 웰컴머니 지급 → 대조 → 불변 조건 검사 → 송금 측정. 대조(지급 누락·중복·오입금·계획 밖 지급)나 불변 조건 검사(조건 1~3)가 실패하면 측정을 시작하지 않는다.
 
 **지급 계획은 실험 전에 정해 실험 기록(`experiments/<단계>/README.md`의 설정)에 먼저 적는다.** 이벤트 코드, 대상 사용자 범위, 1인 금액이 계획이다. 지급과 대조에는 그 기록의 값을 넣는다. 직전 실행 명령을 복사해 대조하면 잘못 넣은 값끼리 비교하게 되어 대조가 의미를 잃는다.
 
@@ -37,6 +37,10 @@ PGPASSWORD=ledger_app \
 PGOPTIONS="-c prepare.event_code=welcome-2026 -c prepare.first_user_id=1 -c prepare.last_user_id=1000 -c prepare.amount=100000" \
   psql -h localhost -U ledger_app -d ledger_lab -v ON_ERROR_STOP=1 -f load/prepare/welcome-money-check.sql
 # 출력 예: NOTICE:  welcome-money-check: event=welcome-2026 users=1000 ok
+
+# 6. 불변 조건 검사(조건 1~3). 위반이 있으면 위반 행을 출력하고 종료 코드 3으로 끝난다. 자세한 내용은 checks/README.md
+PGPASSWORD=ledger_app psql -X -h localhost -U ledger_app -d ledger_lab -f checks/invariants.sql
+# 출력 끝: checks: ok — 조건 1·2·3 위반 0건
 ```
 
 ## PR 초안 V1을 적용한 DB
@@ -77,7 +81,7 @@ docker compose -p ledger-lab-fresh -f infra/docker-compose.yml up -d --wait post
 ## 측정에서 빼는 방법
 
 - 지급은 측정 구간 전에 끝낸다. 송금 TPS와 지연은 측정 구간의 송금만 센다.
-- 원장 합계와 잔액 검사(조건 1~3)에는 지급도 포함한다.
+- 원장 합계와 잔액 검사(조건 1~3, `checks/invariants.sql`)에는 지급도 포함한다.
 - 지급 대조(`welcome-money-check.sql`)는 계획·지급 내역·원장을 양방향으로 맞춘다. DB 제약이 막지 못하는 우회(허위 이벤트, 중복 없는 수취인 교체, 지급 내역과 원장이 함께 다른 지갑을 가리키는 오입금, 계획 밖 지급)를 여기서 찾는다.
 
 | 방향 | 확인 |
@@ -90,4 +94,4 @@ docker compose -p ledger-lab-fresh -f infra/docker-compose.yml up -d --wait post
 | 조건 1·2 | 거래마다 합 0원, 잔액 칸 = 원장 합 |
 
 - 측정 DB는 지급 계획 하나(이벤트 하나)로 만들고 그 계획으로 대조한다. 같은 DB에 다른 이벤트 지급이 있으면 "계획 밖 지급"으로 실패한다. 시스템은 여러 이벤트 지급을 허용하며, 여러 계획을 한꺼번에 대조하는 방식은 후속 작업이다(2026-12-29 레포 소유자 결정).
-- 실험 준비 전용 대조다. 송금까지 포함한 범용 검사(`checks/`)는 후속 작업이다.
+- 실험 준비 전용 대조다. 조건 1~3의 판정은 [`checks/`](../../checks/README.md)가 맡는다. 대조의 조건 1·2 항목은 대조만 단독으로 돌려도 준비가 원장을 깨뜨렸는지 드러나게 남겨 둔 것이다.
