@@ -1,7 +1,7 @@
 package io.github.thedevjunyoung.ledgerlab.ledger.persistence
 
 import io.github.thedevjunyoung.ledgerlab.ledger.LedgerEntryView
-import io.github.thedevjunyoung.ledgerlab.ledger.domain.AccountRole
+import io.github.thedevjunyoung.ledgerlab.ledger.policy.AccountRole
 import org.springframework.data.domain.Limit
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying

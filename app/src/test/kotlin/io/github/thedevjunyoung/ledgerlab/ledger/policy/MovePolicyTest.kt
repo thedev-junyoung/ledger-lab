@@ -1,4 +1,4 @@
-package io.github.thedevjunyoung.ledgerlab.ledger.domain
+package io.github.thedevjunyoung.ledgerlab.ledger.policy
 
 import io.github.thedevjunyoung.ledgerlab.ledger.LedgerContractViolation
 import io.github.thedevjunyoung.ledgerlab.ledger.MoveCommand
