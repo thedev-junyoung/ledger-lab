@@ -2,7 +2,7 @@ package io.github.thedevjunyoung.ledgerlab.ledger.persistence
 
 import io.github.thedevjunyoung.ledgerlab.ledger.SourceType
 import io.github.thedevjunyoung.ledgerlab.ledger.TransactionType
-import io.github.thedevjunyoung.ledgerlab.ledger.domain.AccountRole
+import io.github.thedevjunyoung.ledgerlab.ledger.policy.AccountRole
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -14,7 +14,7 @@ import jakarta.persistence.Table
 import org.hibernate.annotations.Immutable
 import java.time.OffsetDateTime
 
-// 계좌는 읽기만 한다. 잔액 칸은 변경 감지로 쓰지 않고 JpaLedgerStore의 UPDATE 문으로만 바꾼다(docs/conventions/kotlin-jpa.md 3절).
+// 계좌는 읽기만 한다. 잔액 칸은 변경 감지로 쓰지 않고 JpaBalanceStore의 UPDATE 문으로만 바꾼다(docs/conventions/kotlin-jpa.md 3절).
 @Entity
 @Immutable
 @Table(schema = "ledger", name = "account")
